@@ -1,0 +1,44 @@
+name: Upgrade contract
+
+on:
+  workflow_dispatch:
+    inputs:
+      contract_name:
+        description: "Registered name of the contract to upgrade"
+        required: true
+      wasm:
+        description: "Published Wasm to upgrade it to"
+        required: true
+        type: choice
+        options:
+          - moonlight/privacy-channel
+          - moonlight/channel-auth-contract
+      version:
+        description: "Published version to upgrade to (empty = latest)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Simulate only. Clear to submit the upgrade."
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: upgrade-${{ inputs.contract_name }}
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    if: github.ref == 'refs/heads/main'
+    uses: stellar-registry/actions/.github/workflows/registry-upgrade.yml@b9f9752f318ab907674673827f198e2101b6406f # v2.3.0
+    with:
+      registry: ${{ vars.REGISTRY_CONTRACT_ID }}
+      contract_name: ${{ inputs.contract_name }}
+      wasm_name: ${{ inputs.wasm }}
+      version: ${{ inputs.version }}
+      network: testnet
+      dry_run: ${{ inputs.dry_run }}
+      environment: testnet-upgrade
+    secrets:
+      signing_key: ${{ secrets.REGISTRY_UPGRADE_SECRET_KEY }}

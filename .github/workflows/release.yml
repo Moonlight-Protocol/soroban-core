@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +50,11 @@ jobs:
           cp target/wasm32v1-none/release/channel_auth_contract.wasm artifacts/
           cp target/wasm32v1-none/release/privacy_channel.wasm artifacts/
 
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: artifacts/*.wasm
+
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
@@ -61,3 +68,22 @@ jobs:
           repository: ${{ github.repository_owner }}/local-dev
           event-type: module-release
           client-payload: '{"module": "soroban-core", "version": "${{ github.ref_name }}"}'
+
+  # Publishes both Wasms to the moonlight/ subregistry on testnet. Underscores
+  # become hyphens on-chain: moonlight/channel-auth-contract and
+  # moonlight/privacy-channel.
+  publish:
+    needs: build-and-release
+    permissions:
+      contents: write
+    uses: stellar-registry/actions/.github/workflows/registry-publish-assets.yml@b9f9752f318ab907674673827f198e2101b6406f # v2.3.0
+    with:
+      release_tag: ${{ github.ref_name }}
+      version: ${{ github.ref_name }}
+      packages: channel_auth_contract privacy_channel
+      name_prefix: "moonlight/"
+      network: testnet
+      environment: testnet
+    secrets:
+      signing_key: ${{ secrets.REGISTRY_PUBLISH_SECRET_KEY }}
+      release_token: ${{ secrets.GITHUB_TOKEN }}
